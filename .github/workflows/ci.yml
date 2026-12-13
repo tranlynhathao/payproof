@@ -96,6 +96,14 @@ jobs:
           uvx "semgrep==${SEMGREP_VERSION}" scan --metrics=off
           --config p/java --config p/javascript --config p/secrets --config p/sql-injection
           --error backend/src
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # Trivy reads parent and BOM POMs from ~/.m2; fetching them itself from
+      # Maven Central gets rate limited (HTTP 429) on shared runners
+      - run: cd backend && mvn -B -ntp -q dependency:resolve
       - run: trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 backend/pom.xml
       - name: Build the application image
         run: make secrets && docker compose build app
