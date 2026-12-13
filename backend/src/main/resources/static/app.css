@@ -1,0 +1,79 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --ink: #17202a;
+  --muted: #5b6673;
+  --line: #d9dee4;
+  --accent: #0b5cad;
+  --accent-ink: #ffffff;
+  --ok: #17663a;
+  --bad: #a3261b;
+  --warn: #8a5300;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 1.25rem; }
+
+.top { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1.25rem; background: var(--card); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 1.15rem; }
+.badge { font-size: 0.8rem; color: var(--warn); border: 1px solid currentColor; border-radius: 999px; padding: 0.1rem 0.6rem; }
+.spacer { flex: 1; }
+.foot { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1rem; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.narrow { max-width: 460px; }
+h1, h2, h3 { margin: 0 0 0.75rem; line-height: 1.25; }
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1.1rem; }
+h3 { font-size: 1rem; }
+
+label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; font-size: 0.92rem; }
+input, select { width: 100%; padding: 0.5rem 0.6rem; border: 1px solid #9aa4af; border-radius: 6px; font: inherit; background: #fff; color: var(--ink); }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #7fb0e6; outline-offset: 1px; }
+
+button { font: inherit; cursor: pointer; border-radius: 6px; padding: 0.5rem 0.9rem; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); margin-top: 0.9rem; }
+button.secondary { background: #fff; color: var(--accent); }
+button.link { background: none; border: none; color: var(--accent); padding: 0.25rem 0.4rem; margin: 0; text-decoration: underline; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+.tabs { display: flex; gap: 0.25rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.tabs button { margin: 0; background: #fff; color: var(--ink); border-color: var(--line); }
+.tabs button[aria-current="page"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.accounts { list-style: none; padding: 0; margin: 0; }
+.accounts li { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+
+.grid { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.grid th, .grid td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.grid th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.02em; }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+
+.fields { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0 0 0.5rem; }
+.fields dt { color: var(--muted); }
+.fields dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.status-executed { color: var(--ok); font-weight: 600; }
+.status-failed, .status-cancelled, .status-expired { color: var(--bad); }
+.status-pending_approval { color: var(--warn); }
+
+.approval { border-color: var(--accent); border-width: 2px; }
+.lead { font-size: 1.02rem; }
+pre { background: #f1f3f5; padding: 0.75rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+
+.hint, .muted { color: var(--muted); font-size: 0.88rem; }
+.error { color: var(--bad); font-weight: 600; min-height: 1.2em; }
+.ok { color: var(--ok); font-weight: 600; min-height: 1.2em; }
+code { font-size: 0.85em; overflow-wrap: anywhere; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.inline { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.75rem; max-width: 460px; }
+
+@media (max-width: 600px) {
+  main { padding: 0.75rem; }
+  .grid { font-size: 0.85rem; }
+  .fields { grid-template-columns: 1fr; }
+  .fields dt { font-size: 0.8rem; margin-top: 0.35rem; }
+}

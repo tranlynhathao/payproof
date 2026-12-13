@@ -1,0 +1,17 @@
+[project]
+name = "payproof-api-tests"
+version = "0.1.0"
+description = "Black-box security tests against a running PayProof lab"
+requires-python = ">=3.12"
+dependencies = [
+    "pytest>=8",
+    "httpx>=0.28",
+    "cryptography>=44",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["."]

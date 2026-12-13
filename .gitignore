@@ -1,0 +1,14 @@
+.secrets/
+owner-notes/
+.DS_Store
+
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+.idea/
+*.iml
+.vscode/
+
+tests/api/.venv/
+__pycache__/
+.pytest_cache/
+reports/

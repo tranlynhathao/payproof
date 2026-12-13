@@ -1,0 +1,74 @@
+# Local lab: the API on 127.0.0.1:8080, PostgreSQL on an internal network only.
+# Run scripts/init-secrets.sh once before the first start (make up does it).
+name: payproof
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: payproof
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets: [db_admin_password, db_migrator_password, db_app_password]
+    volumes:
+      - db_data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payproof"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: ./backend
+    image: payproof-app:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PAYPROOF_DB_URL: jdbc:postgresql://db:5432/payproof?currentSchema=payproof
+      PAYPROOF_LAB_SEED: "true"
+    # each secret file is named after the Spring property it sets
+    secrets:
+      - source: db_app_password
+        target: spring.datasource.password
+      - source: db_migrator_password
+        target: spring.flyway.password
+      - source: password_alice
+        target: payproof.lab.password.alice
+      - source: password_bob
+        target: payproof.lab.password.bob
+      - source: password_mallory
+        target: payproof.lab.password.mallory
+      - source: password_carol
+        target: payproof.lab.password.carol
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [data, edge]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    pids_limit: 256
+    restart: unless-stopped
+
+secrets:
+  db_admin_password: { file: ./.secrets/db_admin_password }
+  db_migrator_password: { file: ./.secrets/db_migrator_password }
+  db_app_password: { file: ./.secrets/db_app_password }
+  password_alice: { file: ./.secrets/password_alice }
+  password_bob: { file: ./.secrets/password_bob }
+  password_mallory: { file: ./.secrets/password_mallory }
+  password_carol: { file: ./.secrets/password_carol }
+
+networks:
+  data:
+    internal: true
+  edge: {}
+
+volumes:
+  db_data:

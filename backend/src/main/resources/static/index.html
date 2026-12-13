@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayProof · synthetic payments lab</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <span class="brand">PayProof</span>
+  <span class="badge">Synthetic money · local lab</span>
+  <span class="spacer"></span>
+  <span id="who" hidden></span>
+  <button id="logout" class="link" type="button" hidden>Log out</button>
+</header>
+
+<main>
+  <section id="login-view" class="card narrow" aria-labelledby="login-title">
+    <h1 id="login-title">Sign in</h1>
+    <form id="login-form">
+      <label for="login-username">Username</label>
+      <input id="login-username" name="username" autocomplete="username" required maxlength="32">
+      <label for="login-password">Password</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+      <button type="submit">Sign in</button>
+      <p class="error" id="login-error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="app-view" hidden>
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" data-view="overview" aria-current="page">Overview</button>
+      <button type="button" data-view="new-transfer">New transfer</button>
+      <button type="button" data-view="devices">Approval device</button>
+    </nav>
+
+    <div id="overview" class="view">
+      <div class="card">
+        <h2>Accounts</h2>
+        <ul id="accounts" class="accounts"></ul>
+      </div>
+      <div class="card">
+        <h2>Your transfers</h2>
+        <table class="grid">
+          <thead><tr><th scope="col">Created</th><th scope="col">To</th><th scope="col" class="num">Amount</th><th scope="col">Status</th><th scope="col"><span class="sr">Open</span></th></tr></thead>
+          <tbody id="transfers"></tbody>
+        </table>
+        <p id="no-transfers" class="muted" hidden>No transfers yet.</p>
+      </div>
+      <div class="card">
+        <h2>Statement <span id="statement-account" class="muted"></span></h2>
+        <table class="grid">
+          <thead><tr><th scope="col">#</th><th scope="col">Kind</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance after</th><th scope="col">Time</th></tr></thead>
+          <tbody id="entries"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="new-transfer" class="view" hidden>
+      <div class="card narrow">
+        <h2>New transfer</h2>
+        <form id="transfer-form">
+          <label for="tf-from">From</label>
+          <select id="tf-from" name="fromAccount" required></select>
+          <label for="tf-to">To account number</label>
+          <input id="tf-to" name="toAccount" required pattern="\d{4}-\d{4}" placeholder="9704-0002" inputmode="numeric">
+          <label for="tf-amount">Amount (VND)</label>
+          <input id="tf-amount" name="amount" required inputmode="numeric" pattern="[1-9]\d*" placeholder="200000">
+          <label for="tf-memo">Memo (optional)</label>
+          <input id="tf-memo" name="memo" maxlength="140">
+          <button type="submit">Create transfer</button>
+          <p class="hint">Idempotency-Key for this request: <code id="tf-key"></code>. Submitting again after a network error reuses it, so the transfer is created once.</p>
+          <p class="error" id="tf-error" role="alert"></p>
+        </form>
+      </div>
+    </div>
+
+    <div id="transfer-detail" class="view" hidden>
+      <div class="card">
+        <h2>Transfer</h2>
+        <dl id="td-fields" class="fields"></dl>
+        <div class="actions" id="td-actions">
+          <button type="button" id="td-challenge">Request approval</button>
+          <button type="button" id="td-cancel" class="secondary">Cancel transfer</button>
+          <button type="button" id="td-back" class="link">Back to overview</button>
+        </div>
+        <form id="td-edit" class="inline" hidden>
+          <h3>Change pending transfer</h3>
+          <label for="td-edit-to">To account number</label>
+          <input id="td-edit-to" pattern="\d{4}-\d{4}" inputmode="numeric">
+          <label for="td-edit-amount">Amount (VND)</label>
+          <input id="td-edit-amount" inputmode="numeric" pattern="[1-9]\d*">
+          <button type="submit" class="secondary">Save changes</button>
+          <p class="hint">A change creates a new version of the transfer and voids any approval request already issued.</p>
+        </form>
+      </div>
+      <div class="card approval" id="td-approval" hidden>
+        <h2>Approve this exact transfer</h2>
+        <p class="lead" id="td-summary"></p>
+        <details>
+          <summary>Text that will be signed</summary>
+          <pre id="td-payload"></pre>
+        </details>
+        <div class="actions">
+          <button type="button" id="td-approve">Approve and sign on this device</button>
+        </div>
+        <p class="hint">Idempotency-Key for this approval: <code id="td-key"></code></p>
+      </div>
+      <p class="error" id="td-error" role="alert"></p>
+      <p class="ok" id="td-ok" role="status"></p>
+    </div>
+
+    <div id="devices" class="view" hidden>
+      <div class="card">
+        <h2>Approval devices</h2>
+        <p id="device-local" class="lead"></p>
+        <table class="grid">
+          <thead><tr><th scope="col">Label</th><th scope="col">Registered</th><th scope="col">State</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
+          <tbody id="device-list"></tbody>
+        </table>
+      </div>
+      <div class="card narrow">
+        <h2>Register this browser</h2>
+        <p class="hint">Creates an ECDSA P-256 key that this browser keeps and cannot export. The server stores only the public key. Approving a transfer signs its details with this key.</p>
+        <form id="device-form">
+          <label for="dv-label">Label</label>
+          <input id="dv-label" required maxlength="40" value="This browser">
+          <label for="dv-password">Your password (confirms it is you)</label>
+          <input id="dv-password" type="password" required maxlength="128" autocomplete="current-password">
+          <button type="submit">Register key</button>
+          <p class="error" id="dv-error" role="alert"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="foot">Portfolio lab. No real money, accounts or customer data.</footer>
+</body>
+</html>

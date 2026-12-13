@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: payproof
+  config:
+    # In the container, Docker secrets are mounted as files named after the
+    # property they set (compose.yaml), e.g. /run/secrets/spring.datasource.password
+    import: optional:configtree:/run/secrets/
+  datasource:
+    url: ${PAYPROOF_DB_URL:jdbc:postgresql://localhost:5432/payproof?currentSchema=payproof}
+    username: payproof_app
+    hikari:
+      maximum-pool-size: 20
+      # a stuck lock fails the request instead of hanging it
+      connection-init-sql: SET lock_timeout = '5s'
+  flyway:
+    user: payproof_migrator
+    schemas: payproof
+    default-schema: payproof
+    create-schemas: false
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+      fail-on-null-for-primitives: true
+      fail-on-trailing-tokens: true
+    mapper:
+      allow-coercion-of-scalars: false
+    read:
+      # {"amount": 1, "amount": 4000000} is refused instead of taking the last
+      # value, so no component can read a different amount (SECURITY_ASSESSMENT F-02)
+      strict-duplicate-detection: true
+
+server:
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+  servlet:
+    session:
+      tracking-modes: []
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+logging:
+  structured:
+    format:
+      console: logstash
+
+payproof:
+  token-ttl: 30m
+  transfer-ttl: 15m
+  challenge-ttl: 2m
+  max-transfer-amount: 50000000
+  max-devices: 5
+  lab:
+    seed: false
