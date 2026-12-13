@@ -109,6 +109,10 @@ class Client:
         assert r.status_code == 201, r.text
         return Device(r.json()["id"], private_key)
 
+    def revoke_device(self, device: Device, pw: str | None = None) -> httpx.Response:
+        assert self.user
+        return self.post(f"/api/devices/{device.id}/revoke", {"password": pw or password(self.user)})
+
     def close(self):
         self.http.close()
 
@@ -117,7 +121,7 @@ def _user(name: str):
     client = Client(name)
     device = client.register_device()
     yield client, device
-    client.delete(f"/api/devices/{device.id}")
+    client.revoke_device(device)
     client.close()
 
 

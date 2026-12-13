@@ -68,7 +68,7 @@ public class AuthService {
 	public LoginResult login(String username, String password) {
 		Optional<Credentials> found = jdbc.sql("""
 				SELECT id, username, display_name, password_hash, locked_until
-				FROM users WHERE username = :username FOR UPDATE""")
+				FROM users WHERE username = :username FOR NO KEY UPDATE""")
 			.param("username", username)
 			.query((rs, i) -> new Credentials(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
 					rs.getObject(5, OffsetDateTime.class)))
@@ -102,7 +102,7 @@ public class AuthService {
 	public void reauthenticate(long userId, String password, String action) {
 		Credentials user = jdbc.sql("""
 				SELECT id, username, display_name, password_hash, locked_until
-				FROM users WHERE id = :id FOR UPDATE""")
+				FROM users WHERE id = :id FOR NO KEY UPDATE""")
 			.param("id", userId)
 			.query((rs, i) -> new Credentials(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
 					rs.getObject(5, OffsetDateTime.class)))
@@ -125,9 +125,14 @@ public class AuthService {
 		}
 		if (!matches) {
 			jdbc.sql("""
-					UPDATE users SET failed_logins = failed_logins + 1,
-					    locked_until = CASE WHEN failed_logins + 1 >= :max THEN :lockUntil ELSE locked_until END
+					UPDATE users SET
+					    failed_logins = CASE WHEN locked_until <= :now THEN 1 ELSE failed_logins + 1 END,
+					    locked_until = CASE
+					        WHEN locked_until <= :now THEN NULL
+					        WHEN failed_logins + 1 >= :max THEN :lockUntil
+					        ELSE locked_until END
 					WHERE id = :id""")
+				.param("now", utc(now))
 				.param("max", MAX_FAILED_LOGINS)
 				.param("lockUntil", utc(now.plus(LOCK_DURATION)))
 				.param("id", user.id())

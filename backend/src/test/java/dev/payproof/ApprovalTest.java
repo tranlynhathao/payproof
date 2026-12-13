@@ -97,8 +97,15 @@ class ApprovalTest extends IntegrationTest {
 
 		assertThat(api.approve(id, api.challenge(id), foreign).error()).isEqualTo("device_invalid");
 
-		assertThat(api.delete("/api/devices/" + own.id()).status()).isEqualTo(204);
-		Response revoked = api.approve(id, api.challenge(id), own);
+		Response noPassword = api.revokeDevice(own.id(), "not-the-password");
+		assertThat(noPassword.status()).isEqualTo(403);
+		assertThat(noPassword.error()).isEqualTo("reauthentication_failed");
+		assertThat(api.approve(id, api.challenge(id), own).status()).as("a failed revocation leaves the key active")
+			.isEqualTo(200);
+
+		String second = api.createTransfer(payer.account(), payee.account(), 1_000);
+		assertThat(api.revokeDevice(own.id(), payer.password()).status()).isEqualTo(204);
+		Response revoked = api.approve(second, api.challenge(second), own);
 		assertThat(revoked.status()).isEqualTo(403);
 		assertThat(revoked.error()).isEqualTo("device_revoked");
 	}

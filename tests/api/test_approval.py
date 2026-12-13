@@ -79,7 +79,9 @@ def test_revoked_key_cannot_approve():
     device = client.register_device()
     t = client.create_transfer(ACCOUNTS["alice"], 1_000)
     c = client.challenge(t["id"])
-    assert client.delete(f"/api/devices/{device.id}").status_code == 204
+    refused = client.revoke_device(device, "not-the-password")
+    assert refused.status_code == 403, "removing a key needs the password, like adding one"
+    assert client.revoke_device(device).status_code == 204
     r = client.approve(t["id"], c, device)
     assert r.status_code == 403
     assert r.json()["error"] == "device_revoked"

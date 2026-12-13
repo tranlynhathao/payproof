@@ -95,8 +95,17 @@ public class DeviceService {
 			.list();
 	}
 
-	@Transactional
-	public void revoke(AuthUser user, UUID deviceId) {
+	@Transactional(noRollbackFor = ApiException.class)
+	public void revoke(AuthUser user, UUID deviceId, String password) {
+		auth.reauthenticate(user.id(), password, "DEVICE_REVOKE");
+		// Lock first: an approval that already checked this key holds it until
+		// it commits. The revocation time is read after that wait, so it is
+		// never earlier than a payment the key approved.
+		jdbc.sql("SELECT 1 FROM devices WHERE id = :id AND user_id = :userId FOR NO KEY UPDATE")
+			.param("id", deviceId)
+			.param("userId", user.id())
+			.query(Integer.class)
+			.optional();
 		int changed = jdbc.sql("""
 				UPDATE devices SET revoked_at = :now
 				WHERE id = :id AND user_id = :userId AND revoked_at IS NULL""")

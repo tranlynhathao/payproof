@@ -117,6 +117,11 @@
       <div class="card">
         <h2>Approval devices</h2>
         <p id="device-local" class="lead"></p>
+        <div class="narrow">
+          <label for="dv-revoke-password">Your password, to revoke a key</label>
+          <input id="dv-revoke-password" type="password" maxlength="128" autocomplete="current-password">
+        </div>
+        <p class="error" id="dv-list-error" role="alert"></p>
         <table class="grid">
           <thead><tr><th scope="col">Label</th><th scope="col">Registered</th><th scope="col">State</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
           <tbody id="device-list"></tbody>

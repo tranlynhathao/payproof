@@ -10,6 +10,10 @@ import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
@@ -161,8 +165,8 @@ public abstract class IntegrationTest {
 			return send("PATCH", path, body, Map.of());
 		}
 
-		public Response delete(String path) {
-			return send("DELETE", path, null, Map.of());
+		public Response revokeDevice(String deviceId, String password) {
+			return post("/api/devices/" + deviceId + "/revoke", Map.of("password", password));
 		}
 
 		public Response send(String method, String path, Object body, Map<String, String> headers) {
@@ -297,6 +301,34 @@ public abstract class IntegrationTest {
 
 	protected long count(String sql) {
 		return jdbc.sql(sql).query(Long.class).single();
+	}
+
+	// ------------------------------------------------------ lock control
+
+	/**
+	 * Locks the given accounts in a separate transaction, as a slow concurrent
+	 * transfer would, and keeps them locked until the connection is closed.
+	 */
+	protected Connection holdAccountLocks(String... numbers) throws SQLException {
+		Connection c = DriverManager.getConnection(appJdbcUrl(), "payproof_app", APP_DB_PASSWORD);
+		c.setAutoCommit(false);
+		try (PreparedStatement s = c.prepareStatement(
+				"SELECT 1 FROM accounts WHERE number = ANY (?) FOR NO KEY UPDATE")) {
+			s.setArray(1, c.createArrayOf("text", numbers));
+			s.executeQuery().close();
+		}
+		return c;
+	}
+
+	/** Waits until this many database sessions are blocked on a row lock. */
+	protected void awaitLockWaiters(int n, String what) throws InterruptedException {
+		long deadline = System.nanoTime() + 3_000_000_000L;
+		while (count("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'") < n) {
+			if (System.nanoTime() > deadline) {
+				throw new AssertionError("expected " + n + " session(s) waiting for a lock: " + what);
+			}
+			Thread.sleep(20);
+		}
 	}
 
 }

@@ -101,6 +101,10 @@ public class TransferService {
 	@Transactional
 	public StoredResponse create(AuthUser user, String key, CreateTransferRequest request) {
 		return idempotency.run(user.id(), key, "POST /api/transfers", request, () -> {
+			// Each pending transfer is stored until it expires, so one user cannot
+			// keep more than a few open. Locking the user row first makes the count
+			// exact under parallel requests; the clock is read after the wait.
+			jdbc.sql("SELECT 1 FROM users WHERE id = :id FOR NO KEY UPDATE").param("id", user.id()).query(Integer.class).single();
 			Instant now = clock.instant();
 			UUID sourceId = jdbc.sql("SELECT id FROM accounts WHERE number = :number AND owner_id = :owner")
 				.param("number", request.fromAccount())
@@ -114,6 +118,18 @@ public class TransferService {
 			if (sourceId.equals(destinationId)) {
 				throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "same_account",
 						"Source and destination must differ");
+			}
+			long pending = jdbc.sql("""
+					SELECT count(*) FROM transfers
+					WHERE owner_id = :owner AND status = 'PENDING_APPROVAL' AND expires_at > :now""")
+				.param("owner", user.id())
+				.param("now", utc(now))
+				.query(Long.class)
+				.single();
+			if (pending >= props.maxPendingTransfers()) {
+				throw new ApiException(HttpStatus.CONFLICT, "too_many_pending_transfers",
+						"Approve, cancel or wait for some pending transfers first", "TRANSFER_CREATE",
+						"pending_limit", null);
 			}
 			UUID id = UUID.randomUUID();
 			jdbc.sql("""
@@ -239,15 +255,12 @@ public class TransferService {
 	@Transactional
 	public StoredResponse approve(AuthUser user, UUID id, String key, ApproveRequest request) {
 		return idempotency.run(user.id(), key, "POST /api/transfers/" + id + "/approve", request, () -> {
-			Instant now = clock.instant();
 			TransferRow t = findOwned(user, id, true, "TRANSFER_APPROVE");
+			// read the clock after the lock: a request that had to wait is judged when it runs
+			Instant now = clock.instant();
 
 			if (t.isOverdue(now)) {
-				jdbc.sql("UPDATE transfers SET status = 'EXPIRED', updated_at = :now WHERE id = :id")
-					.param("now", utc(now))
-					.param("id", id)
-					.update();
-				closeOpenChallenges(id, "TRANSFER_CLOSED", now);
+				expire(id, now);
 				return refuse(user, load(id), now, 409, "transfer_expired", "The transfer expired", "REJECTED");
 			}
 			if (!t.isPending()) {
@@ -282,7 +295,7 @@ public class TransferService {
 
 			Optional<DeviceRow> device = jdbc.sql("""
 					SELECT id, public_key, revoked_at IS NOT NULL FROM devices
-					WHERE id = :id AND user_id = :user""")
+					WHERE id = :id AND user_id = :user FOR SHARE""")
 				.param("id", request.deviceId())
 				.param("user", user.id())
 				.query((rs, i) -> new DeviceRow(rs.getObject(1, UUID.class), rs.getBytes(2), rs.getBoolean(3)))
@@ -311,16 +324,7 @@ public class TransferService {
 						"The signature does not match this transfer and challenge", "DENIED");
 			}
 
-			int closed = jdbc.sql("""
-					UPDATE approval_challenges SET closed_at = :now, close_reason = 'USED'
-					WHERE id = :id AND closed_at IS NULL""")
-				.param("now", utc(now))
-				.param("id", challenge.id())
-				.update();
-			if (closed != 1) {
-				throw new IllegalStateException("challenge closed concurrently");
-			}
-			return execute(user, t, challenge.id(), device.get().id(), now);
+			return execute(user, t, challenge, device.get().id());
 		});
 	}
 
@@ -328,10 +332,12 @@ public class TransferService {
 	 * Moves the money. Both accounts are locked in a fixed order (by id), so two
 	 * transfers between the same accounts in opposite directions cannot
 	 * deadlock, and the balance read here cannot change before the update.
+	 * NO KEY UPDATE is enough (no key changes) and, unlike FOR UPDATE, does not
+	 * block the foreign-key checks of requests that create transfers.
 	 */
-	private StoredResponse execute(AuthUser user, TransferRow t, UUID challengeId, UUID deviceId, Instant now) {
+	private StoredResponse execute(AuthUser user, TransferRow t, ChallengeRow challenge, UUID deviceId) {
 		List<Balance> locked = jdbc.sql("""
-				SELECT id, balance FROM accounts WHERE id IN (:source, :destination) ORDER BY id FOR UPDATE""")
+				SELECT id, balance FROM accounts WHERE id IN (:source, :destination) ORDER BY id FOR NO KEY UPDATE""")
 			.param("source", t.sourceId())
 			.param("destination", t.destinationId())
 			.query((rs, i) -> new Balance(rs.getObject(1, UUID.class), rs.getLong(2)))
@@ -342,6 +348,26 @@ public class TransferService {
 			.findFirst()
 			.orElseThrow()
 			.balance();
+
+		// Waiting for the account locks takes time. The deadlines are checked
+		// again at the moment the money would move, and that moment is recorded.
+		Instant now = clock.instant();
+		if (t.isOverdue(now)) {
+			expire(t.id(), now);
+			return refuse(user, load(t.id()), now, 409, "transfer_expired", "The transfer expired", "REJECTED");
+		}
+		if (!now.isBefore(challenge.expiresAt())) {
+			return refuse(user, t, now, 422, "challenge_expired", "Request a new challenge", "DENIED");
+		}
+		int closed = jdbc.sql("""
+				UPDATE approval_challenges SET closed_at = :now, close_reason = 'USED'
+				WHERE id = :id AND closed_at IS NULL""")
+			.param("now", utc(now))
+			.param("id", challenge.id())
+			.update();
+		if (closed != 1) {
+			throw new IllegalStateException("challenge closed concurrently");
+		}
 
 		if (sourceBalance < t.amount()) {
 			jdbc.sql("""
@@ -374,7 +400,7 @@ public class TransferService {
 				WHERE id = :id AND status = 'PENDING_APPROVAL' AND version = :version""")
 			.param("now", utc(now))
 			.param("device", deviceId)
-			.param("challenge", challengeId)
+			.param("challenge", challenge.id())
 			.param("id", t.id())
 			.param("version", t.version())
 			.update();
@@ -437,6 +463,14 @@ public class TransferService {
 					"amount is above the per-transfer limit of " + props.maxTransferAmount() + " VND");
 		}
 		return amount;
+	}
+
+	private void expire(UUID transferId, Instant now) {
+		jdbc.sql("UPDATE transfers SET status = 'EXPIRED', updated_at = :now WHERE id = :id")
+			.param("now", utc(now))
+			.param("id", transferId)
+			.update();
+		closeOpenChallenges(transferId, "TRANSFER_CLOSED", now);
 	}
 
 	private void closeOpenChallenges(UUID transferId, String reason, Instant now) {

@@ -61,5 +61,6 @@ payproof:
   challenge-ttl: 2m
   max-transfer-amount: 50000000
   max-devices: 5
+  max-pending-transfers: 20
   lab:
     seed: false

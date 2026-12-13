@@ -11,6 +11,7 @@ public record PayproofProperties(
 		Duration challengeTtl,
 		long maxTransferAmount,
 		int maxDevices,
+		int maxPendingTransfers,
 		Lab lab) {
 
 	public record Lab(boolean seed) {

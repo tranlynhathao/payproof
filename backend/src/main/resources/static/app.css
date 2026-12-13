@@ -24,7 +24,7 @@ main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 1.25rem;
 .spacer { flex: 1; }
 .foot { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1rem; }
 
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; overflow-x: auto; position: relative; }
 .narrow { max-width: 460px; }
 h1, h2, h3 { margin: 0 0 0.75rem; line-height: 1.25; }
 h1 { font-size: 1.4rem; }
@@ -73,7 +73,9 @@ code { font-size: 0.85em; overflow-wrap: anywhere; }
 
 @media (max-width: 600px) {
   main { padding: 0.75rem; }
+  .card { padding: 0.75rem; }
   .grid { font-size: 0.85rem; }
+  .grid th, .grid td { padding: 0.4rem 0.3rem; }
   .fields { grid-template-columns: 1fr; }
   .fields dt { font-size: 0.8rem; margin-top: 0.35rem; }
 }

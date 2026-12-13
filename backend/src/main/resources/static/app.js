@@ -94,16 +94,33 @@ function when(iso) {
 function signOutLocally() {
   state.token = null;
   state.user = null;
+  state.me = null;
+  state.transfer = null;
+  state.challenge = null;
   sessionStorage.removeItem('pp.token');
+  // nothing the previous user saw may stay in the page for the next one
+  for (const id of ['accounts', 'transfers', 'entries', 'device-list', 'td-fields', 'tf-from']) $(id).replaceChildren();
+  for (const id of ['who', 'statement-account', 'td-summary', 'td-payload', 'td-key', 'td-error', 'td-ok',
+    'tf-error', 'dv-error', 'dv-list-error', 'device-local']) $(id).textContent = '';
+  $('td-approval').hidden = true;
+  for (const f of document.querySelectorAll('form')) f.reset();
+  $('dv-revoke-password').value = '';
   $('app-view').hidden = true;
   $('login-view').hidden = false;
   $('who').hidden = true;
   $('logout').hidden = true;
 }
 
+// A response that arrives after a sign-out or another sign-in is dropped, so
+// one user's data is never drawn into another user's page.
+function stillSignedInAs(token) {
+  return token !== null && state.token === token;
+}
+
 async function loadOverview() {
+  const token = state.token;
   const me = await api('GET', '/api/me');
-  if (me.status !== 200) return;
+  if (!stillSignedInAs(token) || me.status !== 200) return false;
   state.me = me.data;
   $('who').textContent = me.data.displayName + ' (' + me.data.username + ')';
   const list = $('accounts');
@@ -125,6 +142,7 @@ async function loadOverview() {
   }
 
   const t = await api('GET', '/api/transfers');
+  if (!stillSignedInAs(token)) return false;
   const body = $('transfers');
   body.replaceChildren();
   $('no-transfers').hidden = t.data && t.data.length > 0;
@@ -147,6 +165,7 @@ async function loadOverview() {
     const number = me.data.accounts[0].number;
     $('statement-account').textContent = number;
     const e = await api('GET', '/api/accounts/' + encodeURIComponent(number) + '/entries');
+    if (!stillSignedInAs(token)) return false;
     const eb = $('entries');
     eb.replaceChildren();
     for (const en of e.data || []) {
@@ -159,6 +178,7 @@ async function loadOverview() {
       eb.appendChild(row);
     }
   }
+  return true;
 }
 
 // ----------------------------------------------------------- sign in
@@ -178,18 +198,42 @@ $('login-form').addEventListener('submit', async (ev) => {
 });
 
 $('logout').addEventListener('click', async () => {
-  await api('POST', '/api/auth/logout');
+  let confirmed = false;
+  try {
+    confirmed = (await api('POST', '/api/auth/logout')).status === 204;
+  } catch {
+    // network error: the server may still hold the session
+  }
   signOutLocally();
+  if (!confirmed) {
+    $('login-error').textContent = 'Signed out in this browser, but the server did not confirm it. '
+      + 'The session ends by itself within 30 minutes.';
+  }
 });
 
 async function enterApp() {
+  const token = state.token;
+  $('tf-key').textContent = transferKey;
+  show('overview');
+  // the app is shown only once the signed-in user's own data has loaded
+  let loaded = false;
+  try {
+    loaded = await loadOverview();
+  } catch {
+    loaded = false;
+  }
+  if (state.token !== token) return; // signed out, or someone else signed in, meanwhile
+  if (!loaded) {
+    // do not keep a token for an account the page could not show
+    try { await api('POST', '/api/auth/logout'); } catch { /* best effort */ }
+    signOutLocally();
+    $('login-error').textContent = 'Could not load your account. Sign in again.';
+    return;
+  }
   $('login-view').hidden = true;
   $('app-view').hidden = false;
   $('who').hidden = false;
   $('logout').hidden = false;
-  $('tf-key').textContent = transferKey;
-  show('overview');
-  await loadOverview();
 }
 
 for (const b of document.querySelectorAll('.tabs button')) {
@@ -243,7 +287,9 @@ async function openTransfer(id) {
   $('td-ok').textContent = '';
   $('td-approval').hidden = true;
   state.challenge = null;
+  const token = state.token;
   const r = await api('GET', '/api/transfers/' + encodeURIComponent(id));
+  if (!stillSignedInAs(token)) return;
   if (r.status !== 200) { show('overview'); return; }
   renderTransfer(r.data);
   show('transfer-detail');
@@ -304,8 +350,14 @@ function parsePayload(text) {
 $('td-challenge').addEventListener('click', async () => {
   $('td-error').textContent = '';
   $('td-ok').textContent = '';
-  const r = await api('POST', '/api/transfers/' + state.transfer.id + '/challenge');
+  // asking for a new challenge voids the one on screen: hide it at once, so
+  // the approve button can never act on text that is about to change
+  state.challenge = null;
+  $('td-approval').hidden = true;
+  const transferId = state.transfer.id;
+  const r = await api('POST', '/api/transfers/' + transferId + '/challenge');
   if (r.status !== 201) { $('td-error').textContent = describeError(r); return; }
+  if (!state.transfer || state.transfer.id !== transferId) return;
   state.challenge = r.data;
   approveKey = newKey();
   // what the user approves is read from the text that gets signed
@@ -321,21 +373,31 @@ $('td-challenge').addEventListener('click', async () => {
 $('td-approve').addEventListener('click', async () => {
   $('td-error').textContent = '';
   $('td-ok').textContent = '';
+  // Capture what is on screen now, before anything asynchronous runs. If the
+  // challenge is replaced while this handler waits, it stops instead of
+  // signing text the user did not see.
+  const challenge = state.challenge;
+  const transferId = state.transfer && state.transfer.id;
+  const key = approveKey;
+  if (!challenge || !transferId) return;
+  const replaced = () => state.challenge !== challenge;
   const stored = await keyGet(state.me.username);
   if (!stored) { $('td-error').textContent = 'This browser has no approval key. Register it under "Approval device".'; return; }
+  if (replaced()) { $('td-error').textContent = 'The approval request changed. Check it and approve again.'; return; }
   // Sign once per challenge. ECDSA signatures are randomized, so signing again
   // on a retry would change the body and the server would refuse the reused
   // Idempotency-Key; a retry must resend the same request.
-  if (!state.challenge.signature) {
+  if (!challenge.signature) {
     const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, stored.keyPair.privateKey,
-      new TextEncoder().encode(state.challenge.payload));
-    state.challenge.signature = toBase64(sig);
+      new TextEncoder().encode(challenge.payload));
+    challenge.signature = toBase64(sig);
   }
+  if (replaced()) { $('td-error').textContent = 'The approval request changed. Check it and approve again.'; return; }
   let r;
   try {
-    r = await api('POST', '/api/transfers/' + state.transfer.id + '/approve',
-      { challengeId: state.challenge.challengeId, deviceId: stored.deviceId, signature: state.challenge.signature },
-      { 'Idempotency-Key': approveKey });
+    r = await api('POST', '/api/transfers/' + transferId + '/approve',
+      { challengeId: challenge.challengeId, deviceId: stored.deviceId, signature: challenge.signature },
+      { 'Idempotency-Key': key });
   } catch {
     $('td-error').textContent = 'Network error. Press approve again: the same Idempotency-Key is reused.';
     return;
@@ -353,9 +415,11 @@ $('td-approve').addEventListener('click', async () => {
 // ----------------------------------------------------------- devices
 
 async function loadDevices() {
-  $('dv-error').textContent = '';
+  $('dv-list-error').textContent = '';
+  const token = state.token;
   const stored = await keyGet(state.me.username);
   const r = await api('GET', '/api/devices');
+  if (!stillSignedInAs(token)) return;
   const body = $('device-list');
   body.replaceChildren();
   let localActive = false;
@@ -373,9 +437,12 @@ async function loadDevices() {
       b.className = 'link';
       b.textContent = 'Revoke';
       b.addEventListener('click', async () => {
-        const x = await api('DELETE', '/api/devices/' + d.id);
-        if (x.status !== 204) $('dv-error').textContent = describeError(x);
+        const password = $('dv-revoke-password').value;
+        if (!password) { $('dv-list-error').textContent = 'Enter your password above the list to revoke a key.'; return; }
+        $('dv-revoke-password').value = '';
+        const x = await api('POST', '/api/devices/' + d.id + '/revoke', { password });
         await loadDevices();
+        if (x.status !== 204) $('dv-list-error').textContent = describeError(x);
       });
       td.appendChild(b);
     }

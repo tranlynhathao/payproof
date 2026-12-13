@@ -70,7 +70,7 @@ Balance is checked when the transfer executes, not when it is created; creating 
 
 ## Approval protocol
 
-1. **Key registration.** The browser creates an ECDSA P-256 key pair with WebCrypto (`extractable: false`) and sends the public key with the account password. Re-entering the password means a stolen bearer token alone cannot add a key. Up to 5 active keys per user; a key can be revoked.
+1. **Key registration.** The browser creates an ECDSA P-256 key pair with WebCrypto (`extractable: false`) and sends the public key with the account password. Re-entering the password means a stolen bearer token alone cannot add a key. Up to 5 active keys per user. Revoking a key also needs the password, so a stolen token cannot remove the owner's keys either.
 2. **Challenge.** `POST /api/transfers/{id}/challenge` creates a challenge with a 32-byte random nonce and a 2-minute expiry (never after the transfer's own expiry), closes any earlier open challenge, and returns the text to sign:
    ```
    PAYPROOF-APPROVAL-V1
@@ -86,7 +86,7 @@ Balance is checked when the transfer executes, not when it is created; creating 
    expires:<ISO-8601>
    ```
    The client shows the recipient, amount and expiry parsed from this text, so the user approves what is signed.
-3. **Approve.** `POST /api/transfers/{id}/approve` with `challengeId`, `deviceId`, `signature` and an `Idempotency-Key`. In one transaction the server locks the transfer, checks it is pending and not expired, checks the challenge belongs to this transfer, is open, unexpired and for the current version, checks the key belongs to the caller and is active, **rebuilds the text from the database** and verifies the signature (`SHA256withECDSAinP1363Format`). It then closes the challenge as `USED`, locks both accounts in id order, checks the balance and moves the money.
+3. **Approve.** `POST /api/transfers/{id}/approve` with `challengeId`, `deviceId`, `signature` and an `Idempotency-Key`. In one transaction the server locks the transfer, checks it is pending and not expired, checks the challenge belongs to this transfer, is open, unexpired and for the current version, checks the key belongs to the caller and is active (and holds its row with `FOR SHARE`, so a revocation either finishes before this check or waits until the approval has committed), **rebuilds the text from the database** and verifies the signature (`SHA256withECDSAinP1363Format`). It then locks both accounts in id order, reads the clock again and re-checks both deadlines (a request that waited for a lock is judged when the money would move), closes the challenge as `USED`, checks the balance and moves the money.
 4. **Failures.** Three wrong signatures close the challenge. Every refusal is written to the audit trail.
 
 Because the text is rebuilt from stored data, a change to the recipient or amount after signing makes the signature invalid even without the other checks; changing a transfer also closes its open challenges and bumps its version.
@@ -111,7 +111,10 @@ Test names: `J:` JUnit + Testcontainers (`backend/src/test`), `P:` black-box API
 | TH-12 | Token used after logout or expiry | Server-side token table with expiry (30 minutes) and revocation | J: `tokenStopsWorkingAfterLogoutAndAfterExpiry`; P: `test_token_is_dead_after_logout` |
 | TH-13 | Script injection or framing in the browser | Strict CSP (`script-src 'self'`, no inline script), `frame-ancestors 'none'`, all output through `textContent` | P: `test_browser_protections.py` |
 | TH-14 | Error messages reveal internals | Central error handler, fixed messages, no stack traces | P: `test_errors_do_not_leak_internals` |
-| TH-15 | Leaked app DB credentials or a future SQL injection used to rewrite history | `payproof_app` cannot alter schema or update/delete ledger and audit; token hashes only; parameterized SQL everywhere | J: `DatabasePrivilegesTest` |
+| TH-15 | Leaked app DB credentials or a future SQL injection used to rewrite history | `payproof_app` cannot alter schema, update/delete ledger and audit, or change password hashes and approval keys (column-level `UPDATE`); token hashes only; parameterized SQL everywhere | J: `DatabasePrivilegesTest` |
+| TH-16 | A revoked key or an expired challenge slips through while the request waits for a lock | Key row held `FOR SHARE` during approval; deadlines checked again after the account locks | J: `ApprovalTimingTest`; M: M10, M11 |
+| TH-17 | One user fills the database (OWASP API4) | At most 20 pending transfers per user, counted under a lock on the user row | J: `oneUserCannotKeepMoreThanTwentyTransfersPending`; M: M12 |
+| TH-18 | Stolen bearer token used to remove the owner's approval keys | Revocation needs the password | J: `anotherUsersKeyOrARevokedKeyCannotApprove`; P: `test_revoked_key_cannot_approve`; M: M13 |
 
 ## Decisions and trade-offs
 
@@ -121,11 +124,13 @@ Test names: `J:` JUnit + Testcontainers (`backend/src/test`), `P:` black-box API
 - **`404` for another user's object.** It hides whether an id exists. Account numbers, by contrast, are meant to be shared, so creating a transfer to an unknown number answers `destination_account_invalid`; that allows enumerating account numbers, which in a real system is handled by rate limits and monitoring.
 - **Lockout can be abused** to lock someone out on purpose. A real system would add per-IP throttling and a second factor; both are out of scope here.
 - **Idempotency semantics.** Keys are per user, 8-64 characters, required on create and approve. A retry must resend the same body. ECDSA signatures are randomized, so a client that signs again on retry sends a different body and gets `422 idempotency_key_reused`; the web client signs once per challenge and reuses the signature. Records are not pruned in this release.
-- **READ COMMITTED plus explicit locks** rather than SERIALIZABLE: each lock is visible in the code and can be explained, and there is no retry loop for serialization failures.
+- **READ COMMITTED plus explicit locks** rather than SERIALIZABLE: each lock is visible in the code and can be explained, and there is no retry loop for serialization failures. Rows whose keys never change (accounts, users) are locked `FOR NO KEY UPDATE`, which serializes balance and login-counter updates but does not block the foreign-key checks of other requests that insert rows referring to them.
+- **Revocation needs the password.** It makes revoking a lost device one step slower; in exchange, a stolen token cannot strip the owner of every approval key.
 
 ## Known limitations
 
-- Local lab only: no TLS, no edge rate limiting, no hosting.
+- Local lab only: no TLS, no edge rate limiting, no hosting. Every request that reaches the API is audited, so request volume, not only pending transfers, would need a rate limit in front of it.
+- The runtime database role must be able to change balances and append ledger entries. With leaked application credentials an attacker could change a balance directly and even add matching ledger rows; moving all postings into one database function owned by a separate role would close that and is not done here.
 - No refunds, reversals, daily limits or fraud rules.
 - Idempotency records and expired tokens are kept indefinitely.
 - The audit trail is in the same database as the data it records.

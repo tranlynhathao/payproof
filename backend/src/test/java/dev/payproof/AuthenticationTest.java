@@ -38,6 +38,20 @@ class AuthenticationTest extends IntegrationTest {
 	}
 
 	@Test
+	void oneWrongPasswordAfterTheLockExpiresStartsANewCount() {
+		TestUser user = newUser(0);
+		for (int i = 0; i < 5; i++) {
+			assertThat(login(user.username(), "wrong-" + i).status()).isEqualTo(401);
+		}
+		jdbc.sql("UPDATE users SET locked_until = now() - interval '1 second' WHERE id = :id").param("id", user.id()).update();
+
+		assertThat(login(user.username(), "wrong-again").status()).isEqualTo(401);
+		assertThat(login(user.username(), user.password()).status())
+			.as("one failure after the lock expired must not lock the account for another 15 minutes")
+			.isEqualTo(200);
+	}
+
+	@Test
 	void tokenStopsWorkingAfterLogoutAndAfterExpiry() {
 		TestUser user = newUser(0);
 		Api first = login(user);

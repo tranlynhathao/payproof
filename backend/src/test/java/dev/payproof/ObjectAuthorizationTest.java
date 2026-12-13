@@ -60,7 +60,7 @@ class ObjectAuthorizationTest extends IntegrationTest {
 		TestUser owner = newUser(0);
 		TestUser other = newUser(0);
 		TestDevice device = login(owner).registerDevice(owner.password());
-		assertThat(login(other).delete("/api/devices/" + device.id()).status()).isEqualTo(404);
+		assertThat(login(other).revokeDevice(device.id(), other.password()).status()).isEqualTo(404);
 		assertThat(count("SELECT count(*) FROM devices WHERE id = '" + device.id() + "' AND revoked_at IS NULL"))
 			.isEqualTo(1);
 	}

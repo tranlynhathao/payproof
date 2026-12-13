@@ -26,7 +26,9 @@ class DatabasePrivilegesTest extends IntegrationTest {
 			"DELETE FROM transfers",
 			"ALTER TABLE accounts DROP CONSTRAINT accounts_balance_check",
 			"CREATE TABLE stash (x int)",
-			"DROP TABLE transfers" })
+			"DROP TABLE transfers",
+			"UPDATE users SET password_hash = 'x'",
+			"UPDATE devices SET public_key = decode('00', 'hex')" })
 	void applicationRoleCannot(String sql) throws SQLException {
 		try (Connection c = DriverManager.getConnection(appJdbcUrl(), "payproof_app", APP_DB_PASSWORD);
 				Statement s = c.createStatement()) {
