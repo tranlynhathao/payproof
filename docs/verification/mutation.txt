@@ -1,4 +1,4 @@
-# make mutation, 2026-12-13, on the same Java code and tests as commit 8e45f11. Each line copies backend/ and db/ to a temp dir, removes one control and runs the named test class.
+# make mutation, 2026-12-13, on the same Java code and tests as commit 86dbef8 (tree 6293a0a). Each line copies backend/ and db/ to a temp dir, removes one control and runs the named test class.
 id   removed control                                         tests                          result
 M1   transfer queries ignore the owner                       ObjectAuthorizationTest        KILLED (tests fail) [19s]
 M2   approval signature is not checked                       ApprovalTest                   KILLED (tests fail) [29s]

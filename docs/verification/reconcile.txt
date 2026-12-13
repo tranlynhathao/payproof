@@ -1,4 +1,4 @@
-# make reconcile, after make api-test and make demo-attacks, commit 8e45f11, 2026-12-13T09:41Z
+# make reconcile, after make api-test and make demo-attacks, commit 86dbef8 (tree 6293a0a), 2026-12-13T09:41Z
 SET
   number   | username | balance | ledger_sum | check 
 -----------+----------+---------+------------+-------

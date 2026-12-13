@@ -1,4 +1,4 @@
-# make scan, commit 8e45f11, 2026-12-13T09:42Z
+# make scan, commit 86dbef8 (tree 6293a0a), 2026-12-13T09:42Z
 # semgrep 1.172.0, gitleaks 8.30.1, trivy 0.76.2
 # Semgrep prints nothing when it finds nothing; with --error any finding would stop the target with a non-zero status.
 semgrep scan --metrics=off --config p/java --config p/javascript --config p/secrets --config p/sql-injection --error --quiet backend/src

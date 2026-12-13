@@ -2,7 +2,7 @@
 
 Assessment of PayProof itself, on the local lab. It lists what was found, how each finding was fixed or why it was accepted, and how the fix was retested. Everything here was run against an owned, isolated lab on one machine.
 
-F-01 to F-03 were found by a scan, a manual probe and a test during development and fixed before the first commit, `af314e1`. F-04 to F-14 come from the review of `af314e1` and are handled in the commit after it.
+F-01 to F-03 were found by a scan, a manual probe and a test during development and fixed before the first commit, `3658cb8`. F-04 to F-14 come from the review of `3658cb8` and are handled in the commit after it.
 
 ## Scope and method
 
@@ -12,7 +12,7 @@ F-01 to F-03 were found by a scan, a manual probe and a test during development 
 | Automated tests | JUnit + Testcontainers (PostgreSQL 18), black-box pytest suite against the running lab, mutation check |
 | Manual probes | curl against the lab: duplicate JSON keys, oversized and control-character input, `TRACE`, cross-origin preflight, actuator endpoints, long passwords |
 | Static and dependency scans | Semgrep 1.172.0 (`p/java`, `p/javascript`, `p/secrets`, `p/sql-injection`), gitleaks, Trivy 0.76.2 (image and `pom.xml`) |
-| Independent review | One focused code review session run by an AI model (OpenAI Codex CLI, read-only sandbox), not by a person, on commit `af314e1`; one narrow re-review of the fixes |
+| Independent review | One focused code review session run by an AI model (OpenAI Codex CLI, read-only sandbox), not by a person, on commit `3658cb8`; one narrow re-review of the fixes |
 
 Severity: **high**, the approval guarantee can be broken; **medium**, a security property fails under a realistic precondition (a stolen token, leaked database credentials, a race); **low**, limited impact or hard preconditions; **info**, no security impact on its own. Where the review's rating and the final rating differ, both are given.
 

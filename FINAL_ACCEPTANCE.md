@@ -2,7 +2,7 @@
 
 **Status: LOCAL VERIFIED.** Every check below was run on 2026-12-13 against the local lab on one machine (macOS, Apple Silicon, Docker via OrbStack). Nothing is hosted. All money, users and accounts are synthetic.
 
-Raw outputs of the final run, on commit `8e45f11`, are in [docs/verification/](docs/verification/).
+Raw outputs of the final run, on commit `86dbef8` (tree `6293a0a`), are in [docs/verification/](docs/verification/).
 
 ## Results
 

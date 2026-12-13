@@ -12,3 +12,4 @@ tests/api/.venv/
 __pycache__/
 .pytest_cache/
 reports/
+.claude/

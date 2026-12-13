@@ -1,0 +1,102 @@
+# Runs on pushes and pull requests (including forks) with read-only access and
+# no secrets. Every job builds its own throwaway lab with random passwords.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+  SEMGREP_VERSION: 1.172.0
+
+jobs:
+  junit:
+    name: JUnit + Testcontainers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: cd backend && mvn -B -ntp test
+
+  lab:
+    name: lab, black-box API tests, attack demo, reconciliation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - run: make api-test
+      - run: make demo-attacks
+      - run: make reconcile
+      - run: make audit
+      - name: App log on failure
+        if: failure()
+        run: docker compose logs app | tail -200
+
+  mutation:
+    name: mutation check (13 controls)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # the mutation runs are offline, so resolve every test dependency first
+      - run: cd backend && mvn -B -ntp -q test -Dtest=TransferLimitsTest
+      - run: python3 scripts/mutation_check.py
+
+  scan:
+    name: gitleaks (full history), Semgrep, Trivy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - name: Install gitleaks and trivy (pinned, checksum verified)
+        run: |
+          curl -sSfL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gl.tgz" | sha256sum -c -
+          curl -sSfL -o tv.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  tv.tgz" | sha256sum -c -
+          tar -xzf gl.tgz gitleaks && tar -xzf tv.tgz trivy
+          sudo install gitleaks trivy /usr/local/bin/ && rm -f gl.tgz tv.tgz gitleaks trivy
+      - run: gitleaks git . --no-banner --redact
+      - run: gitleaks dir . --no-banner --redact
+      - run: >-
+          uvx "semgrep==${SEMGREP_VERSION}" scan --metrics=off
+          --config p/java --config p/javascript --config p/secrets --config p/sql-injection
+          --error backend/src
+      - run: trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 backend/pom.xml
+      - name: Build the application image
+        run: make secrets && docker compose build app
+      - run: trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 payproof-app:local

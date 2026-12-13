@@ -1,4 +1,4 @@
-# make demo-attacks, commit 8e45f11, 2026-12-13T09:41Z
+# make demo-attacks, commit 86dbef8 (tree 6293a0a), 2026-12-13T09:41Z
 
 1. Normal transfer: alice sends 200,000 VND to bob, signed on her device
    text alice signs:

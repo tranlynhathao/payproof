@@ -1,8 +1,8 @@
-# make api-test (wipes the lab database, rebuilds, then pytest -v), commit 8e45f11, 2026-12-13T09:41Z
+# make api-test (wipes the lab database, rebuilds, then pytest -v), commit 86dbef8 (tree 6293a0a), 2026-12-13T09:41Z (<repo> stands for the local checkout path)
 ============================= test session starts ==============================
-platform darwin -- Python 3.15.0, pytest-9.2.0, pluggy-1.7.0 -- /Volumes/SS990PRO/up_github/PROJECTS/payproof/tests/api/.venv/bin/python
+platform darwin -- Python 3.15.0, pytest-9.2.0, pluggy-1.7.0 -- <repo>/tests/api/.venv/bin/python
 cachedir: .pytest_cache
-rootdir: /Volumes/SS990PRO/up_github/PROJECTS/payproof/tests/api
+rootdir: <repo>/tests/api
 configfile: pyproject.toml
 testpaths: .
 plugins: anyio-4.16.0
