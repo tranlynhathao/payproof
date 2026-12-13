@@ -1,0 +1,15 @@
+# make reconcile, after make api-test and make demo-attacks, commit 8e45f11, 2026-12-13T09:41Z
+SET
+  number   | username | balance | ledger_sum | check 
+-----------+----------+---------+------------+-------
+ 9704-0001 | alice    | 4655000 |    4655000 | ok
+ 9704-0002 | bob      | 1435000 |    1435000 | ok
+ 9704-0003 | mallory  | 1000000 |    1000000 | ok
+ 9704-0004 | carol    |   10000 |      10000 | ok
+
+      status      | transfers | with_two_entries | unbalanced 
+------------------+-----------+------------------+------------
+ EXECUTED         |         9 |                9 |          0
+ FAILED           |         7 |                0 |          0
+ PENDING_APPROVAL |        11 |                0 |          0
+

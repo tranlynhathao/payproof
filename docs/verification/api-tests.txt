@@ -1,0 +1,51 @@
+# make api-test (wipes the lab database, rebuilds, then pytest -v), commit 8e45f11, 2026-12-13T09:41Z
+============================= test session starts ==============================
+platform darwin -- Python 3.15.0, pytest-9.2.0, pluggy-1.7.0 -- /Volumes/SS990PRO/up_github/PROJECTS/payproof/tests/api/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Volumes/SS990PRO/up_github/PROJECTS/payproof/tests/api
+configfile: pyproject.toml
+testpaths: .
+plugins: anyio-4.16.0
+collecting ... collected 39 items
+
+test_access_control.py::test_api_requires_a_token PASSED                 [  2%]
+test_access_control.py::test_forged_token_is_refused PASSED              [  5%]
+test_access_control.py::test_token_is_dead_after_logout PASSED           [  7%]
+test_access_control.py::test_other_users_transfer_is_not_found_and_unchanged PASSED [ 10%]
+test_access_control.py::test_cannot_spend_from_someone_elses_account PASSED [ 12%]
+test_access_control.py::test_cannot_read_someone_elses_statement PASSED  [ 15%]
+test_access_control.py::test_registering_an_approval_key_needs_the_password PASSED [ 17%]
+test_approval.py::test_signed_approval_executes_once PASSED              [ 20%]
+test_approval.py::test_changing_the_transfer_voids_the_earlier_signature PASSED [ 23%]
+test_approval.py::test_signature_over_different_text_is_refused PASSED   [ 25%]
+test_approval.py::test_challenge_of_one_transfer_cannot_approve_another PASSED [ 28%]
+test_approval.py::test_someone_elses_key_cannot_approve PASSED           [ 30%]
+test_approval.py::test_unregistered_key_cannot_sign_for_a_registered_device PASSED [ 33%]
+test_approval.py::test_revoked_key_cannot_approve PASSED                 [ 35%]
+test_approval.py::test_three_bad_signatures_close_the_challenge PASSED   [ 38%]
+test_browser_protections.py::test_page_and_api_send_protective_headers PASSED [ 41%]
+test_browser_protections.py::test_api_responses_are_not_cached PASSED    [ 43%]
+test_browser_protections.py::test_page_has_no_inline_script PASSED       [ 46%]
+test_input_handling.py::test_server_owned_fields_cannot_be_sent[status-EXECUTED] PASSED [ 48%]
+test_input_handling.py::test_server_owned_fields_cannot_be_sent[approved-True] PASSED [ 51%]
+test_input_handling.py::test_server_owned_fields_cannot_be_sent[ownerId-1] PASSED [ 53%]
+test_input_handling.py::test_server_owned_fields_cannot_be_sent[version-99] PASSED [ 56%]
+test_input_handling.py::test_server_owned_fields_cannot_be_sent[id-00000000-0000-4000-8000-000000000000] PASSED [ 58%]
+test_input_handling.py::test_bad_amounts_are_refused[0-400] PASSED       [ 61%]
+test_input_handling.py::test_bad_amounts_are_refused[-1000-400] PASSED   [ 64%]
+test_input_handling.py::test_bad_amounts_are_refused[1000.5-400] PASSED  [ 66%]
+test_input_handling.py::test_bad_amounts_are_refused[1000-400] PASSED    [ 69%]
+test_input_handling.py::test_bad_amounts_are_refused[9223372036854775808-400] PASSED [ 71%]
+test_input_handling.py::test_bad_amounts_are_refused[50000001-422] PASSED [ 74%]
+test_input_handling.py::test_duplicate_fields_are_refused PASSED         [ 76%]
+test_input_handling.py::test_transfer_to_the_same_account_is_refused PASSED [ 79%]
+test_input_handling.py::test_unknown_destination_is_refused PASSED       [ 82%]
+test_input_handling.py::test_idempotency_key_is_required PASSED          [ 84%]
+test_input_handling.py::test_errors_do_not_leak_internals PASSED         [ 87%]
+test_replay_and_races.py::test_retry_with_the_same_key_returns_the_first_result PASSED [ 89%]
+test_replay_and_races.py::test_replaying_an_approval_under_a_new_key_moves_no_money PASSED [ 92%]
+test_replay_and_races.py::test_create_retry_does_not_duplicate_the_transfer PASSED [ 94%]
+test_replay_and_races.py::test_parallel_approvals_execute_once PASSED    [ 97%]
+test_replay_and_races.py::test_parallel_approvals_cannot_overdraw PASSED [100%]
+
+============================== 39 passed in 5.15s ==============================

@@ -1,0 +1,18 @@
+# make mutation, 2026-12-13, on the same Java code and tests as commit 8e45f11. Each line copies backend/ and db/ to a temp dir, removes one control and runs the named test class.
+id   removed control                                         tests                          result
+M1   transfer queries ignore the owner                       ObjectAuthorizationTest        KILLED (tests fail) [19s]
+M2   approval signature is not checked                       ApprovalTest                   KILLED (tests fail) [29s]
+M3   closed challenges are accepted                          ApprovalTest                   KILLED (tests fail) [21s]
+M4   accounts are not locked before the balance check        IdempotencyAndConcurrencyTest  KILLED (tests fail) [28s]
+M5   idempotency key reuse with another body is accepted     IdempotencyAndConcurrencyTest  KILLED (tests fail) [20s]
+M6   approval device is not checked against the caller       ApprovalTest                   KILLED (tests fail) [18s]
+M7   revoked devices can still approve                       ApprovalTest                   KILLED (tests fail) [26s]
+M8   registering a key does not ask for the password         ApprovalTest                   KILLED (tests fail) [26s]
+M9   account lockout is not enforced                         AuthenticationTest             KILLED (tests fail) [26s]
+M10  approval does not lock the key row against revocation   ApprovalTimingTest             KILLED (tests fail) [25s]
+M11  challenge expiry is not checked again after waiting     ApprovalTimingTest             KILLED (tests fail) [25s]
+M12  pending transfer limit is not enforced                  TransferLimitsTest             KILLED (tests fail) [20s]
+M13  revoking a key does not ask for the password            ApprovalTest                   KILLED (tests fail) [24s]
+
+13/13 mutations killed
+

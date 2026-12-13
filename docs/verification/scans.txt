@@ -1,0 +1,56 @@
+# make scan, commit 8e45f11, 2026-12-13T09:42Z
+# semgrep 1.172.0, gitleaks 8.30.1, trivy 0.76.2
+# Semgrep prints nothing when it finds nothing; with --error any finding would stop the target with a non-zero status.
+semgrep scan --metrics=off --config p/java --config p/javascript --config p/secrets --config p/sql-injection --error --quiet backend/src
+gitleaks dir . --no-banner --redact
+4:42PM INF scanned ~1412409 bytes (1.41 MB) in 656ms
+4:42PM INF no leaks found
+trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 backend/pom.xml
+2026-12-13T16:42:12+07:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-13T16:42:12+07:00	INFO	Number of language-specific files	num=1
+2026-12-13T16:42:12+07:00	INFO	[pom] Detecting vulnerabilities...
+
+Report Summary
+
+┌─────────┬──────┬─────────────────┐
+│ Target  │ Type │ Vulnerabilities │
+├─────────┼──────┼─────────────────┤
+│ pom.xml │ pom  │        0        │
+└─────────┴──────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+📣 Notices:
+  - Version 0.77.0 of Trivy is now available, current version is 0.76.2
+
+To suppress version checks, run Trivy scans with the --skip-version-check flag
+
+trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 payproof-app:local
+2026-12-13T16:42:12+07:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-13T16:42:19+07:00	INFO	Detected OS	family="alpine" version="3.24.4"
+2026-12-13T16:42:19+07:00	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=73
+2026-12-13T16:42:19+07:00	INFO	Number of language-specific files	num=1
+2026-12-13T16:42:19+07:00	INFO	[jar] Detecting vulnerabilities...
+
+Report Summary
+
+┌────────────────────────────────────┬────────┬─────────────────┐
+│               Target               │  Type  │ Vulnerabilities │
+├────────────────────────────────────┼────────┼─────────────────┤
+│ payproof-app:local (alpine 3.24.4) │ alpine │        0        │
+├────────────────────────────────────┼────────┼─────────────────┤
+│ opt/payproof/app.jar               │  jar   │        0        │
+└────────────────────────────────────┴────────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+📣 Notices:
+  - Version 0.77.0 of Trivy is now available, current version is 0.76.2
+
+To suppress version checks, run Trivy scans with the --skip-version-check flag
+
+exit status: 0

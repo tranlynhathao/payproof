@@ -1,0 +1,39 @@
+# make demo-attacks, commit 8e45f11, 2026-12-13T09:41Z
+
+1. Normal transfer: alice sends 200,000 VND to bob, signed on her device
+   text alice signs:
+     PAYPROOF-APPROVAL-V1
+     challenge:487b2013-212d-4de5-badc-2e39d24daad2
+     transfer:1a7d84a2-267a-46c7-b79b-6a2c6b99719e
+     version:1
+     from:9704-0001
+     to:9704-0002
+     to_name:Bob (synthetic)
+     amount:200000
+     currency:VND
+     nonce:bD7z66jC24IUxTv8HwT7D7CH3CxvqCxyKkdui5ZmxHI
+     expires:2026-12-13T09:43:49Z
+  approve                                                    -> 200 EXECUTED
+
+2. Replay and retry
+  same request again, same Idempotency-Key (client retry)    -> 200 EXECUTED   stored answer, no second debit
+  captured request replayed with a new key                   -> 409 transfer_not_pending
+
+3. Another user (mallory, a valid customer) goes after alice's transfer
+  mallory reads it                                           -> 404 transfer_not_found
+  mallory redirects it to herself                            -> 404 transfer_not_found
+  mallory spends from alice's account                        -> 422 source_account_invalid
+
+4. Tampering after approval
+  signature over edited text (amount 4,000,000)              -> 422 signature_invalid
+  transfer changed after signing, old signature sent         -> 409 challenge_closed
+
+5. Client-controlled fields and bad amounts
+  body with "status": "EXECUTED"                             -> 400 malformed_request
+  amount -1000000                                            -> 400 validation_failed
+
+6. Race: 16 parallel approvals of one signed transfer
+  status codes: [200, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409, 409]
+  executed 1 time(s)
+
+Check the ledger with `make reconcile` and the audit trail with `make audit`.
