@@ -1,6 +1,6 @@
 # Final acceptance
 
-**Status: LOCAL VERIFIED.** Every check below was run on 2026-12-13 against the local lab on one machine (macOS, Apple Silicon, Docker via OrbStack). Nothing is hosted. All money, users and accounts are synthetic.
+**Status: LOCAL VERIFIED.** Every check below was run on 2026-12-13 against the local lab on one machine (macOS, Apple Silicon, Docker via OrbStack), and all automated checks were repeated in GitHub Actions on the same day. Nothing is hosted. All money, users and accounts are synthetic.
 
 Raw outputs of the final run, on commit `86dbef8` (tree `6293a0a`), are in [docs/verification/](docs/verification/).
 
@@ -14,6 +14,7 @@ Raw outputs of the final run, on commit `86dbef8` (tree `6293a0a`), are in [docs
 | Attack walkthrough against the lab | `make demo-attacks` | as listed in the output | [attack-demo.txt](docs/verification/attack-demo.txt) |
 | Ledger reconciliation after the tests and the demo | `make reconcile` | 4/4 balances equal their ledger sums; 9 executed transfers, each with two entries, 0 unbalanced | [reconcile.txt](docs/verification/reconcile.txt) |
 | Semgrep, gitleaks, Trivy (dependencies and image) | `make scan` | Semgrep 0 findings, gitleaks no leaks, Trivy 0 HIGH/CRITICAL in `pom.xml`, the image OS packages and the jar | [scans.txt](docs/verification/scans.txt) |
+| The same checks in GitHub Actions (ubuntu-24.04), commit `6f015bd`, same application code as `86dbef8` | push to `main` | all 4 jobs passed: JUnit 38 tests, 0 failures; API tests 39 passed; demo and reconciliation 4/4 ok, 0 unbalanced; mutation 13/13 killed; gitleaks over 5 commits no leaks, Semgrep 0 findings, Trivy 0 HIGH/CRITICAL in `pom.xml` and the image | [run 49127975758](https://github.com/tranlynhathao/payproof/actions/runs/49127975758) |
 | Web client in a headless browser (Chromium via Playwright) | manual | login, key registration, create, request approval, approve, revoke with a wrong password, logout and login as another user all behaved as described in the assessment (F-04, F-11) | not recorded as a file |
 
 ## Deliverables
