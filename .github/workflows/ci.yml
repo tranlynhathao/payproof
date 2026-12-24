@@ -105,6 +105,7 @@ jobs:
       # Maven Central gets rate limited (HTTP 429) on shared runners
       - run: cd backend && mvn -B -ntp -q dependency:resolve
       - run: trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 backend/pom.xml
-      - name: Build the application image
-        run: make secrets && docker compose build app
+      - name: Build the application and database images
+        run: make secrets && docker compose build app db
       - run: trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 payproof-app:local
+      - run: trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 payproof-db:local
