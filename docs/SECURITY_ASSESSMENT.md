@@ -150,7 +150,7 @@ On 2026-12-13 the application image scanned clean. On 2026-12-24 Trivy reported 
 
 - Fix: Spring Boot 4.2.0 to 4.2.1 for the application; `db/Dockerfile` builds `payproof-db:local` from the PostgreSQL image with `apk upgrade --no-cache` and without `gosu`, which is only needed to step down from root.
 - Retest: Trivy reports 0 HIGH or CRITICAL for both images and for `backend/pom.xml`; 38 JUnit tests and 39 black-box tests pass. `make scan` and CI now scan the database image too.
-- Residual: as in F-01, a clean scan is true for the day of the build. Nothing rebuilds or rescans the images on a schedule.
+- Residual: as in F-01, a clean scan is true for the day of the build. The CI workflow now also runs every Monday, so a new CVE fails a run within a week; that schedule starts only once the workflow is on the default branch, and GitHub pauses schedules in a repository with no activity for 60 days.
 
 ### F-17 Audit events without a source, rejected tokens without a trace (low, fixed)
 
