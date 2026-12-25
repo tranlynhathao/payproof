@@ -87,7 +87,7 @@ Balance is checked when the transfer executes, not when it is created; creating 
    ```
    The client shows the recipient, amount and expiry parsed from this text, so the user approves what is signed.
 3. **Approve.** `POST /api/transfers/{id}/approve` with `challengeId`, `deviceId`, `signature` and an `Idempotency-Key`. In one transaction the server locks the transfer, checks it is pending and not expired, checks the challenge belongs to this transfer, is open, unexpired and for the current version, checks the key belongs to the caller and is active (and holds its row with `FOR SHARE`, so a revocation either finishes before this check or waits until the approval has committed), **rebuilds the text from the database** and verifies the signature (`SHA256withECDSAinP1363Format`). It then locks both accounts in id order, reads the clock again and re-checks both deadlines (a request that waited for a lock is judged when the money would move), closes the challenge as `USED`, checks the balance and moves the money.
-4. **Failures.** Three wrong signatures close the challenge. Every refusal is written to the audit trail.
+4. **Failures.** Three wrong signatures close the challenge. Every refusal is written to the audit trail. Each audit event carries the request id, the user (when there is one), the action, the outcome, a reason code and the peer address; a token that is not valid is reported in the log only.
 
 Because the text is rebuilt from stored data, a change to the recipient or amount after signing makes the signature invalid even without the other checks; changing a transfer also closes its open challenges and bumps its version.
 

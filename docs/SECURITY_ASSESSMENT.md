@@ -2,7 +2,7 @@
 
 Assessment of PayProof itself, on the local lab. It lists what was found, how each finding was fixed or why it was accepted, and how the fix was retested. Everything here was run against an owned, isolated lab on one machine.
 
-F-01 to F-03 were found by a scan, a manual probe and a test during development and fixed before the first commit, `3658cb8`. F-04 to F-14 come from the review of `3658cb8` and are handled in the commit after it. F-15 and F-16 come from a control run against the running lab on 2026-12-24, eleven days after the release.
+F-01 to F-03 were found by a scan, a manual probe and a test during development and fixed before the first commit, `3658cb8`. F-04 to F-14 come from the review of `3658cb8` and are handled in the commit after it. F-15 and F-16 come from a control run against the running lab on 2026-12-24, eleven days after the release. F-17 comes from writing detection rules for the audit events on 2026-12-25.
 
 ## Scope and method
 
@@ -37,6 +37,7 @@ Severity: **high**, the approval guarantee can be broken; **medium**, a security
 | F-14 | Suspected deadlock between creating and approving transfers | Review (suspected) | not confirmed | Hardened |
 | F-15 | Database container ran as root with default capabilities and no limits | BlueForge control run | medium | Fixed |
 | F-16 | Both images had HIGH or CRITICAL CVEs with published fixes eleven days after the release scan | BlueForge control run (Trivy) | medium | Fixed |
+| F-17 | Audit events did not record where a request came from, and a rejected token left no trace | Detection rules written for the audit events | low | Fixed |
 
 No finding allowed an ordinary user to move another user's money or to execute a transfer twice through the API. The review reported the same for invariants I1-I4.
 
@@ -150,6 +151,14 @@ On 2026-12-13 the application image scanned clean. On 2026-12-24 Trivy reported 
 - Fix: Spring Boot 4.2.0 to 4.2.1 for the application; `db/Dockerfile` builds `payproof-db:local` from the PostgreSQL image with `apk upgrade --no-cache` and without `gosu`, which is only needed to step down from root.
 - Retest: Trivy reports 0 HIGH or CRITICAL for both images and for `backend/pom.xml`; 38 JUnit tests and 39 black-box tests pass. `make scan` and CI now scan the database image too.
 - Residual: as in F-01, a clean scan is true for the day of the build. Nothing rebuilds or rescans the images on a schedule.
+
+### F-17 Audit events without a source, rejected tokens without a trace (low, fixed)
+
+The audit trail recorded who did what, but not from where. One password tried on many usernames leaves one failure per account, below the five-failure lock, and a failure for a username that does not exist has no account at all, so nothing tied those events together. A request with a token that was unknown, expired or revoked was answered `401` and written nowhere, so token guessing and the late use of a stolen token were invisible.
+
+- Fix: `RequestIdFilter` records the peer address of each request; every audit event carries it in the new `source` column (migration `V5`) and in the log line. `BearerTokenFilter` reports a rejected token as a `TOKEN / DENIED / invalid_token` event in the log.
+- Retest: `AuthenticationTest` checks that failures for unknown usernames are stored with their source and that a rejected token is logged without the token value and without an audit row; 40 JUnit tests and 39 black-box tests pass. Against the running lab, one guessed password sent to sixteen usernames raised a per-source alert after the eighth failure, and twelve unissued tokens raised one after the tenth.
+- Residual: the source is the TCP peer. In this lab every client on the host appears as the Docker gateway address, and behind a reverse proxy it would be the proxy until a forwarded header is trusted from that proxy only. A rejected token is logged but not stored: anyone can send one, and a row per request would let an anonymous client fill the audit table. A caller that changes its address between requests is not grouped.
 
 ## Re-review
 

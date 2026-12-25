@@ -34,11 +34,11 @@ class BearerTokenFilter extends OncePerRequestFilter {
 		String header = request.getHeader("Authorization");
 		if (header != null && header.startsWith(PREFIX)) {
 			String token = header.substring(PREFIX.length()).trim();
-			auth.authenticate(token).ifPresent(user -> {
+			auth.authenticate(token).ifPresentOrElse(user -> {
 				var authentication = UsernamePasswordAuthenticationToken.authenticated(user, token,
 						List.of(new SimpleGrantedAuthority("ROLE_USER")));
 				SecurityContextHolder.getContext().setAuthentication(authentication);
-			});
+			}, auth::tokenRejected);
 		}
 		chain.doFilter(request, response);
 	}

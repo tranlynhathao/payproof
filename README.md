@@ -138,7 +138,7 @@ The same checks run in [GitHub Actions](https://github.com/tranlynhathao/payproo
 
 A scan with no findings shows only that these tools, with these rule sets, reported nothing. It is not evidence that the application is free of vulnerabilities.
 
-The [security assessment](docs/SECURITY_ASSESSMENT.md) lists 16 findings (F-01 to F-16) with their fixes, retests and the items accepted as residual risk. Its review sessions were run by an AI model, not by a person.
+The [security assessment](docs/SECURITY_ASSESSMENT.md) lists 17 findings (F-01 to F-17) with their fixes, retests and the items accepted as residual risk. Its review sessions were run by an AI model, not by a person.
 
 ## Limitations and residual risk
 

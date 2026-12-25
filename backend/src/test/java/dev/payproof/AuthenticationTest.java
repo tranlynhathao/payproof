@@ -2,7 +2,12 @@ package dev.payproof;
 
 import java.util.Map;
 
+import dev.payproof.common.Crypto;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,6 +69,29 @@ class AuthenticationTest extends IntegrationTest {
 			.param("id", user.id())
 			.update();
 		assertThat(second.get("/api/me").status()).isEqualTo(401);
+	}
+
+	@Test
+	void failedLoginsForUnknownUsernamesRecordWhereTheyCameFrom() {
+		long before = count("SELECT count(*) FROM audit_events WHERE reason = 'unknown_user' AND source = '127.0.0.1'");
+		for (int i = 0; i < 3; i++) {
+			assertThat(login("no_such_user_" + i, "Spring2026!").status()).isEqualTo(401);
+		}
+		assertThat(count("SELECT count(*) FROM audit_events WHERE reason = 'unknown_user' AND source = '127.0.0.1'"))
+			.as("one password tried on many usernames has no user id to group by; the source is the only link")
+			.isEqualTo(before + 3);
+		assertThat(count("SELECT count(*) FROM audit_events WHERE source IS NULL")).isZero();
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void aTokenThatIsNotValidIsLoggedWithoutTheTokenAndWithoutAnAuditRow(CapturedOutput output) {
+		String token = Crypto.base64Url(Crypto.randomBytes(32));
+		assertThat(new Api(token).get("/api/me").status()).isEqualTo(401);
+		assertThat(output.getOut()).contains("\"audit.reason\":\"invalid_token\"").doesNotContain(token);
+		assertThat(count("SELECT count(*) FROM audit_events WHERE reason = 'invalid_token'"))
+			.as("anyone can send a bad token; a row per request would let them fill the table")
+			.isZero();
 	}
 
 	@Test
