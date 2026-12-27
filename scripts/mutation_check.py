@@ -4,6 +4,9 @@
 For each mutation below, a copy of backend/ gets one control deleted, then the
 related JUnit tests run against it. A mutation is KILLED when those tests
 fail, which is the expected result; SURVIVED means the tests did not notice.
+The same tests first run against an unchanged copy and must pass: if they
+cannot (no Docker for Testcontainers, a broken build), every mutation would
+look killed for the wrong reason, so the check stops there.
 The source tree is never modified.
 
 Usage: python3 scripts/mutation_check.py [mutation-id ...]
@@ -79,20 +82,38 @@ MUTATIONS = [
 ]
 
 
+def test(work: Path, tests: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["mvn", "-q", "-o", "-B", "test", f"-Dtest={tests}", "-Dsurefire.failIfNoSpecifiedTests=false"],
+                          cwd=work, capture_output=True, text=True)
+
+
+def copy(tmp: str) -> Path:
+    work = Path(tmp) / "backend"
+    shutil.copytree(ROOT / "backend", work, ignore=shutil.ignore_patterns("target"))
+    shutil.copytree(ROOT / "db", Path(tmp) / "db")
+    return work
+
+
+def baseline(selected) -> str | None:
+    """The tests the mutations rely on, on unchanged code. None when they pass."""
+    tests = ",".join(sorted({m[5] for m in selected}))
+    with tempfile.TemporaryDirectory(prefix="payproof-baseline-") as tmp:
+        result = test(copy(tmp), tests)
+    if result.returncode == 0:
+        return None
+    return "\n".join((result.stdout + result.stderr).splitlines()[-25:])
+
+
 def run(mutation) -> tuple[str, float]:
     mid, _, rel, old, new, tests = mutation
     with tempfile.TemporaryDirectory(prefix=f"payproof-{mid}-") as tmp:
-        work = Path(tmp) / "backend"
-        shutil.copytree(ROOT / "backend", work, ignore=shutil.ignore_patterns("target"))
-        shutil.copytree(ROOT / "db", Path(tmp) / "db")
-        target = work / rel
+        target = copy(tmp) / rel
         text = target.read_text()
         if text.count(old) != 1:
             return f"NOT APPLIED (pattern found {text.count(old)} times)", 0.0
         target.write_text(text.replace(old, new))
         start = time.monotonic()
-        result = subprocess.run(["mvn", "-q", "-o", "-B", "test", f"-Dtest={tests}", "-Dsurefire.failIfNoSpecifiedTests=false"],
-                                cwd=work, capture_output=True, text=True)
+        result = test(Path(tmp) / "backend", tests)
         elapsed = time.monotonic() - start
         if result.returncode == 0:
             return "SURVIVED (tests still pass)", elapsed
@@ -104,6 +125,12 @@ def run(mutation) -> tuple[str, float]:
 def main() -> int:
     wanted = set(sys.argv[1:])
     selected = [m for m in MUTATIONS if not wanted or m[0] in wanted]
+    failure = baseline(selected)
+    if failure is not None:
+        print("The tests fail on unchanged code, so no mutation result would mean anything:\n")
+        print(failure)
+        return 2
+    print("baseline: the tests pass on unchanged code\n")
     survived = 0
     print(f"{'id':<4} {'removed control':<55} {'tests':<30} result")
     for m in selected:
