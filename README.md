@@ -127,7 +127,7 @@ The JUnit suite checks I1 to I3 across the whole database after every test. On t
 
 | Check | Command | Result on the tested revision |
 |---|---|---|
-| JUnit + Testcontainers (PostgreSQL 18): authorization, approval binding, idempotency, concurrency and lock timing, limits, lockout, database privileges | `make test` | 38 passed |
+| JUnit + Testcontainers (PostgreSQL 18): authorization, approval binding, idempotency, concurrency and lock timing, limits, lockout, database privileges | `make test` | 40 passed |
 | Black-box API tests (pytest) against a freshly reset lab | `make api-test` | 39 passed |
 | Mutation check: 13 security controls removed one at a time in a temporary copy; a test must fail each time | `make mutation` | 13/13 killed |
 | Attack walkthrough: BOLA, tampering, replay, challenge reuse, retry, races | `make demo-attacks` | every attack refused; 16 parallel approvals executed once |
