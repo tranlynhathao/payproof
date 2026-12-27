@@ -127,7 +127,7 @@ The JUnit suite checks I1 to I3 across the whole database after every test. On t
 
 | Check | Command | Result on the tested revision |
 |---|---|---|
-| JUnit + Testcontainers (PostgreSQL 18): authorization, approval binding, idempotency, concurrency and lock timing, limits, lockout, database privileges | `make test` | 38 passed |
+| JUnit + Testcontainers (PostgreSQL 18): authorization, approval binding, idempotency, concurrency and lock timing, limits, lockout, database privileges | `make test` | 40 passed |
 | Black-box API tests (pytest) against a freshly reset lab | `make api-test` | 39 passed |
 | Mutation check: 13 security controls removed one at a time in a temporary copy; a test must fail each time | `make mutation` | 13/13 killed |
 | Attack walkthrough: BOLA, tampering, replay, challenge reuse, retry, races | `make demo-attacks` | every attack refused; 16 parallel approvals executed once |
@@ -138,7 +138,7 @@ The same checks run in [GitHub Actions](https://github.com/tranlynhathao/payproo
 
 A scan with no findings shows only that these tools, with these rule sets, reported nothing. It is not evidence that the application is free of vulnerabilities.
 
-The [security assessment](docs/SECURITY_ASSESSMENT.md) lists 14 findings (F-01 to F-14) with their fixes, retests and the items accepted as residual risk. Its review sessions were run by an AI model, not by a person.
+The [security assessment](docs/SECURITY_ASSESSMENT.md) lists 17 findings (F-01 to F-17) with their fixes, retests and the items accepted as residual risk. Its review sessions were run by an AI model, not by a person.
 
 ## Limitations and residual risk
 

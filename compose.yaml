@@ -4,7 +4,8 @@ name: payproof
 
 services:
   db:
-    image: postgres:18-alpine
+    build: ./db
+    image: payproof-db:local
     environment:
       POSTGRES_DB: payproof
       POSTGRES_USER: postgres
@@ -19,6 +20,16 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    # same runtime limits as the app; the data directory is the only writable disk
+    user: postgres
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
     restart: unless-stopped
 
   app:

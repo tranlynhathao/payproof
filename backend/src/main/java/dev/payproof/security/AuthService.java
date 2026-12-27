@@ -167,6 +167,11 @@ public class AuthService {
 			.optional();
 	}
 
+	/** A token was sent and is unknown, expired or revoked: guessing, or a stolen token used late. */
+	public void tokenRejected() {
+		audit.logOnly("TOKEN", "DENIED", "invalid_token");
+	}
+
 	@Transactional
 	public void logout(AuthUser user, String token) {
 		byte[] raw = Base64.getUrlDecoder().decode(token);

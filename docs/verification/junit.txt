@@ -1,11 +1,11 @@
-# make test (Surefire summary lines), commit 86dbef8 (tree 6293a0a), 2026-12-13T09:40Z
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.54 s -- in dev.payproof.ApprovalTimingTest
-[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.654 s -- in dev.payproof.ApprovalTest
-[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.234 s -- in dev.payproof.DatabasePrivilegesTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.814 s -- in dev.payproof.ObjectAuthorizationTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.018 s -- in dev.payproof.AuthenticationTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.511 s -- in dev.payproof.IdempotencyAndConcurrencyTest
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.553 s -- in dev.payproof.TransferLimitsTest
-[INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0
+# make test (Surefire summary lines), commit f9db9de (tree ef615ba), 2026-12-27T07:56Z
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 26.35 s -- in dev.payproof.ApprovalTimingTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.933 s -- in dev.payproof.ApprovalTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.477 s -- in dev.payproof.DatabasePrivilegesTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.343 s -- in dev.payproof.ObjectAuthorizationTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.201 s -- in dev.payproof.AuthenticationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.999 s -- in dev.payproof.IdempotencyAndConcurrencyTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.674 s -- in dev.payproof.TransferLimitsTest
+[INFO] Tests run: 40, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
-[INFO] Total time:  37.641 s
+[INFO] Total time:  56.886 s

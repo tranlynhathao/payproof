@@ -2,7 +2,7 @@
 
 Assessment of PayProof itself, on the local lab. It lists what was found, how each finding was fixed or why it was accepted, and how the fix was retested. Everything here was run against an owned, isolated lab on one machine.
 
-F-01 to F-03 were found by a scan, a manual probe and a test during development and fixed before the first commit, `3658cb8`. F-04 to F-14 come from the review of `3658cb8` and are handled in the commit after it.
+F-01 to F-03 were found by a scan, a manual probe and a test during development and fixed before the first commit, `3658cb8`. F-04 to F-14 come from the review of `3658cb8` and are handled in the commit after it. F-15 and F-16 come from a control run against the running lab on 2026-12-24, eleven days after the release. F-17 comes from writing detection rules for the audit events on 2026-12-25.
 
 ## Scope and method
 
@@ -12,6 +12,7 @@ F-01 to F-03 were found by a scan, a manual probe and a test during development 
 | Automated tests | JUnit + Testcontainers (PostgreSQL 18), black-box pytest suite against the running lab, mutation check |
 | Manual probes | curl against the lab: duplicate JSON keys, oversized and control-character input, `TRACE`, cross-origin preflight, actuator endpoints, long passwords |
 | Static and dependency scans | Semgrep 1.172.0 (`p/java`, `p/javascript`, `p/secrets`, `p/sql-injection`), gitleaks, Trivy 0.76.2 (image and `pom.xml`) |
+| External control run | BlueForge profile for this Compose project (8 controls: published ports, network egress, container hardening, drift, HTTP headers, image CVEs, secrets), run on 2026-12-24 against the running lab |
 | Independent review | One focused code review session run by an AI model (OpenAI Codex CLI, read-only sandbox), not by a person, on commit `3658cb8`; one narrow re-review of the fixes |
 
 Severity: **high**, the approval guarantee can be broken; **medium**, a security property fails under a realistic precondition (a stolen token, leaked database credentials, a race); **low**, limited impact or hard preconditions; **info**, no security impact on its own. Where the review's rating and the final rating differ, both are given.
@@ -34,6 +35,9 @@ Severity: **high**, the approval guarantee can be broken; **medium**, a security
 | F-12 | Refusals that change nothing do not bind the idempotency key | Review (PP-08) | low | Accepted |
 | F-13 | Cancel and challenge ignore a request body | Review (PP-10) | info | Accepted |
 | F-14 | Suspected deadlock between creating and approving transfers | Review (suspected) | not confirmed | Hardened |
+| F-15 | Database container ran as root with default capabilities and no limits | BlueForge control run | medium | Fixed |
+| F-16 | Both images had HIGH or CRITICAL CVEs with published fixes eleven days after the release scan | BlueForge control run (Trivy) | medium | Fixed |
+| F-17 | Audit events did not record where a request came from, and a rejected token left no trace | Detection rules written for the audit events | low | Fixed |
 
 No finding allowed an ordinary user to move another user's money or to execute a transfer twice through the API. The review reported the same for invariants I1-I4.
 
@@ -131,6 +135,30 @@ These endpoints take no body, so a body (for example with `version`) is ignored 
 ### F-14 Suspected create/approve deadlock (not reproduced, hardened)
 
 The review suspected that creating a transfer (whose foreign-key checks take `FOR KEY SHARE` on both accounts) could deadlock with an approval holding `FOR UPDATE` on them. Not reproduced. Because neither path changes key columns, account rows are now locked `FOR NO KEY UPDATE`, which does not conflict with foreign-key checks; user rows during login and re-authentication likewise. The same change stopped a re-authentication from waiting behind every in-flight request of that user. Existing concurrency tests and mutation M4 cover the balance lock.
+
+### F-15 Database container ran with default privileges (medium, fixed)
+
+The `app` service was hardened from the start; the `db` service was not. A control run from outside the project on 2026-12-24 inspected both running containers and failed six items for `db`: it started as root, kept the default capabilities, could gain new privileges, had a writable root filesystem and had no memory or process limit. PostgreSQL itself runs as `postgres`, so this is not a direct way in; it decides how much a process that takes over the container can do afterwards.
+
+- Fix: `db` now starts as `postgres`, with a read-only root filesystem, `tmpfs` for `/tmp` and the socket directory, all capabilities dropped, `no-new-privileges`, a memory limit and a process limit (`compose.yaml`).
+- Retest: the same control passes all 28 observations for both containers; the 39 black-box tests pass against the rebuilt lab.
+- Lesson: the release checks looked at the application image only. The container that holds the data needs the same checks.
+
+### F-16 Images with fixable HIGH and CRITICAL CVEs after the release scan (medium, fixed)
+
+On 2026-12-13 the application image scanned clean. On 2026-12-24 Trivy reported one CRITICAL entry in it (`tomcat-embed-core`, fixed in 11.0.29), which also means `make scan` and the CI scan job no longer passed. The `postgres:18-alpine` image, which the release never scanned, had 35 fixable HIGH or CRITICAL entries (33 distinct CVEs): 30 in the Go standard library inside `gosu`, the rest in busybox, ssl_client and krb5-libs.
+
+- Fix: Spring Boot 4.2.0 to 4.2.1 for the application; `db/Dockerfile` builds `payproof-db:local` from the PostgreSQL image with `apk upgrade --no-cache` and without `gosu`, which is only needed to step down from root.
+- Retest: Trivy reports 0 HIGH or CRITICAL for both images and for `backend/pom.xml`; 38 JUnit tests and 39 black-box tests pass. `make scan` and CI now scan the database image too.
+- Residual: as in F-01, a clean scan is true for the day of the build. The CI workflow now also runs every Monday, so a new CVE fails a run within a week; that schedule starts only once the workflow is on the default branch, and GitHub pauses schedules in a repository with no activity for 60 days.
+
+### F-17 Audit events without a source, rejected tokens without a trace (low, fixed)
+
+The audit trail recorded who did what, but not from where. One password tried on many usernames leaves one failure per account, below the five-failure lock, and a failure for a username that does not exist has no account at all, so nothing tied those events together. A request with a token that was unknown, expired or revoked was answered `401` and written nowhere, so token guessing and the late use of a stolen token were invisible.
+
+- Fix: `RequestIdFilter` records the peer address of each request; every audit event carries it in the new `source` column (migration `V5`) and in the log line. `BearerTokenFilter` reports a rejected token as a `TOKEN / DENIED / invalid_token` event in the log.
+- Retest: `AuthenticationTest` checks that failures for unknown usernames are stored with their source and that a rejected token is logged without the token value and without an audit row; 40 JUnit tests and 39 black-box tests pass. Against the running lab, one guessed password sent to sixteen usernames raised a per-source alert after the eighth failure, and twelve unissued tokens raised one after the tenth.
+- Residual: the source is the TCP peer. In this lab every client on the host appears as the Docker gateway address, and behind a reverse proxy it would be the proxy until a forwarded header is trusted from that proxy only. A rejected token is logged but not stored: anyone can send one, and a row per request would let an anonymous client fill the audit table. A caller that changes its address between requests is not grouped.
 
 ## Re-review
 

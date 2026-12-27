@@ -63,3 +63,4 @@ scan:
 	gitleaks dir . --no-banner --redact
 	trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 backend/pom.xml
 	trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 payproof-app:local
+	trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 payproof-db:local
